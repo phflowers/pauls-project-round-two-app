@@ -1,0 +1,53 @@
+name: watchtower
+
+on:
+  schedule:
+    - cron: "0 7 * * *"   # daily, 07:00 UTC
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: Maximum items to analyse in this run
+        default: "10"
+
+permissions:
+  contents: read
+
+jobs:
+  cycle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Restore the library
+        uses: actions/cache@v4
+        with:
+          path: data/watchtower
+          key: watchtower-library-${{ github.run_id }}
+          restore-keys: watchtower-library-
+
+      # Discovers new content, analyses what the configured backend can reach,
+      # and leaves work orders for anything that needs the vidIQ agent lane.
+      - name: Run one cycle
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          WATCHTOWER_ANALYZER: ${{ vars.WATCHTOWER_ANALYZER || 'gemini' }}
+        run: |
+          python -m watchtower init
+          python -m watchtower --json run --limit "${{ inputs.limit || 10 }}" | tee cycle.json
+
+      - name: Summarise
+        run: |
+          python -m watchtower playbook >> "$GITHUB_STEP_SUMMARY"
+          python -m watchtower --json queue >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: watchtower-library
+          path: data/watchtower
