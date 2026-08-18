@@ -14,6 +14,12 @@ from .analyzers.agent import AgentAnalyzer, parse_vidiq_result
 from .config import Config
 from .discovery import item_from_url, resolve_youtube_handle
 from .models import Source
+from .portability import (
+    IncompatibleSnapshot,
+    import_library,
+    read_snapshot,
+    write_snapshot,
+)
 from .pipeline import (
     analyze,
     discover,
@@ -277,6 +283,47 @@ def cmd_models(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_export(args: argparse.Namespace) -> int:
+    """Write the whole library to one diffable JSON file."""
+    config = _config(args)
+    with Store(config.db_path) as store:
+        path = write_snapshot(store, Path(args.out))
+        stats = store.stats()
+    print(
+        f"exported {stats['items']} item(s), {stats['analyses']} walkthrough(s), "
+        f"{stats['lessons']} lesson(s) -> {path}"
+    )
+    return 0
+
+
+def cmd_import(args: argparse.Namespace) -> int:
+    """Merge a snapshot written by `export` on another machine."""
+    config = _config(args)
+    try:
+        payload = read_snapshot(Path(args.snapshot))
+    except FileNotFoundError:
+        print(f"no such snapshot: {args.snapshot}", file=sys.stderr)
+        return 1
+    with Store(config.db_path) as store:
+        try:
+            report = import_library(
+                store, payload, replace=args.replace, analyses_dir=config.analyses_dir
+            )
+        except IncompatibleSnapshot as exc:
+            print(f"cannot import: {exc}", file=sys.stderr)
+            return 1
+    if args.json:
+        _emit(report.as_dict(), True)
+        return 0
+    print(
+        f"imported {report.items} item(s), {report.analyses} walkthrough(s), "
+        f"{report.lessons} lesson(s), {report.sources} source(s); {report.skipped} skipped"
+    )
+    for note in report.notes:
+        print(f"  {note}")
+    return 0
+
+
 def _format_report(report) -> str:
     lines = [
         f"discovered={report.discovered} analyzed={report.analyzed} "
@@ -357,6 +404,17 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("key")
     show.add_argument("--markdown", action="store_true")
     show.set_defaults(func=cmd_show)
+
+    export = sub.add_parser("export", help="write the library to a portable JSON snapshot")
+    export.add_argument("--out", default="data/library.json")
+    export.set_defaults(func=cmd_export)
+
+    importer = sub.add_parser("import", help="merge a snapshot from another machine")
+    importer.add_argument("snapshot", nargs="?", default="data/library.json")
+    importer.add_argument(
+        "--replace", action="store_true", help="overwrite entries that already exist locally"
+    )
+    importer.set_defaults(func=cmd_import)
 
     sub.add_parser("models", help="list usable Gemini models").set_defaults(func=cmd_models)
     return parser

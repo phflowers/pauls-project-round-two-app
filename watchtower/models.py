@@ -119,5 +119,15 @@ class Lesson:
         return len(self.beats)
 
     def to_json(self) -> str:
-        payload = asdict(self)
-        return json.dumps(payload, indent=2, ensure_ascii=False)
+        return json.dumps(self.to_dict(), indent=2, ensure_ascii=False)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> "Lesson":
+        """Rebuild a lesson, restoring nested beats as dataclasses."""
+        data = dict(payload)
+        beats = [Beat(**beat) for beat in data.pop("beats", [])]
+        known = {field_name for field_name in cls.__dataclass_fields__ if field_name != "beats"}
+        return cls(beats=beats, **{k: v for k, v in data.items() if k in known})

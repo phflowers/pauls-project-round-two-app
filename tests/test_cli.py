@@ -119,3 +119,31 @@ def test_run_cycle_is_json_serialisable(home, capsys):
     assert run(home, "--json", "run") == 0
     report = json.loads(capsys.readouterr().out)
     assert report["pending"] == 1
+
+
+def test_export_then_import_on_a_second_machine(home, tmp_path, capsys, reel_markdown):
+    run(home, "init")
+    run(home, "add-url", "https://www.instagram.com/reel/Db1USzsMNnZ/")
+    walkthrough = tmp_path / "w.md"
+    walkthrough.write_text(reel_markdown, encoding="utf-8")
+    run(home, "ingest", "--key", "instagram:Db1USzsMNnZ", "--markdown-file", str(walkthrough))
+    capsys.readouterr()
+
+    snapshot = tmp_path / "library.json"
+    assert run(home, "export", "--out", str(snapshot)) == 0
+    assert "1 lesson(s)" in capsys.readouterr().out
+
+    other = str(tmp_path / "other-machine")
+    run(other, "init")
+    capsys.readouterr()
+    assert run(other, "import", str(snapshot)) == 0
+    assert "imported 1 item(s)" in capsys.readouterr().out
+
+    run(other, "playbook")
+    assert "contrarian" in capsys.readouterr().out
+
+
+def test_import_of_a_missing_snapshot_fails_cleanly(home, capsys, tmp_path):
+    run(home, "init")
+    assert run(home, "import", str(tmp_path / "nope.json")) == 1
+    assert "no such snapshot" in capsys.readouterr().err

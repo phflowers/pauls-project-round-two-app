@@ -41,7 +41,7 @@ does not try to scrape it. It ships three interchangeable backends:
 
 All three emit the same markdown, so the distiller is backend-agnostic.
 
-The `/watch-and-learn` skill in `skills/` drives the agent lane end to end: it
+The `/watch-and-learn` skill (in `.claude/skills/`, so Claude Code discovers it automatically) drives the agent lane end to end: it
 reads the queue, calls the vidIQ tools, and pipes the results back into the
 library.
 
@@ -50,12 +50,26 @@ library.
 | Path | What it is |
 |---|---|
 | `watchtower/` | The pipeline: urls, store, discovery, analyzers, distill, cli |
-| `skills/watch-and-learn/` | Claude Code skill that executes the queue |
+| `.claude/skills/watch-and-learn/` | Claude Code skill that executes the queue |
 | `pages/1_Watchtower.py` | Streamlit dashboard — library, patterns, queue, sources |
 | `streamlit_app.py` | The original ML model-building page, unchanged |
 | `data/seed/` | Committed fixtures, including the reel that started this |
+| `data/library.json` | The learned library, portable between machines |
 | `docs/watchtower.md` | Architecture, commands, configuration, known limits |
 | `tests/` | `python -m pytest` |
+
+## Moving between machines
+
+The SQLite library is generated state and stays out of git. The portable copy is
+`data/library.json`:
+
+```bash
+python -m watchtower export        # after learning something worth keeping
+python -m watchtower import        # on the other machine, merges without clobbering
+```
+
+See [`docs/handoff.md`](docs/handoff.md) for the full checklist, including the
+one manual step (connecting the vidIQ tools in the new session).
 
 ## Development
 
