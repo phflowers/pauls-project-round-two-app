@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# The library is generated state, not source. Seed fixtures live in data/seed/.
+data/watchtower/
+
+# Scratch output from the ML page
+dataset.csv
+dataset.zip
+X_train.csv
+X_test.csv
+y_train.csv
+y_test.csv
